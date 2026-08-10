@@ -31,34 +31,58 @@ app.get('/task/:id',(req,res)=>{
     })
 
 
-app.post ('/tasks',(req,res)=>{
-    const title = req.body.title as string
-    if(!title) return res.status(400).send({error:"task cant be empty"})
-    const id = (list.at(-1)!.id) + 1.
+app.post('/tasks', (req, res) => {
+  const { title } = req.body;
+  if (!title || typeof title !== 'string') {
+    return res.status(400).json({ error: 'Title is required and must be a string' });
+  }
 
-    list.push({id,title,done:false})
-    return res.status(201).json({id,title,done:false})
-    
-})
+  const info = db.prepare('INSERT INTO tasks (title, done) VALUES (?, 0)').run(title);
+  
 
-app.put('/tasks/:id' , (req,res)=>{
-    const id = Number(req.params.id)
-    const {title,done} = req.body
-    const task = list.find((tk)=>{return tk.id === id})
-    if (!task) return res.status(404).json({error:"Unknown id"})
-    if (title == undefined && done == undefined) return res.status(400).json({error:"Empty/invalid body"})
-   if (title !== undefined) task.title = title;
-    if (done !== undefined) task.done = done;
-    return res.status(200).json({task})
-})
-app.delete('/tasks/:id', (req,res)=>{
-    const id = Number(req.params.id)
-    const taskIndex = list.findIndex((tk)=>{ return tk.id == id})
-    if(taskIndex == -1) res.status(404).json({error:"Id not found"})
-    list.splice(taskIndex,1)
-    console.log(list)
-    return res.status(204).send()
-})
+  res.status(201).json({
+    id: Number(info.lastInsertRowid),
+    title,
+    done: 0,
+  });
+});
+
+app.put('/tasks/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const { title, done } = req.body;
+
+  const task = db
+    .prepare('SELECT * FROM tasks WHERE id = ?')
+    .get(id) as Task | undefined;
+
+  if (!task) {
+    return res.status(404).json({ error: 'Unknown id' });
+  }
+
+  const finalTitle = title !== undefined ? title : task.title;
+  const rawDone = done !== undefined ? done : task.done;
+  const finalDone = rawDone ? 1 : 0;
+  db.prepare('UPDATE tasks SET title = ?, done = ? WHERE id = ?')
+
+  const updatedTask: Task = {
+    id,
+    title: finalTitle,
+    done: finalDone,
+  };
+
+  return res.status(200).json({ task: updatedTask });
+});
+
+app.delete('/tasks/:id', (req, res) => {
+  const id = Number(req.params.id);
+
+  const info = db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  if (info.changes === 0) {
+    return res.status(404).json({ error: 'Id not found' });
+  }
+
+  return res.status(204).send();
+});
 
 app.listen(port,()=>{
     console.log(`server running on ${port}`);
