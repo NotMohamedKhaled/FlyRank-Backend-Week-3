@@ -65,7 +65,7 @@ app.put('/tasks/:id', (req, res) => {
   db.prepare('UPDATE tasks SET title = ?, done = ? WHERE id = ?')
 
   const updatedTask: Task = {
-    id,
+    id, 
     title: finalTitle,
     done: finalDone,
   };
