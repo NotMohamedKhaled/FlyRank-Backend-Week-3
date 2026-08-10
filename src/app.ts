@@ -1,6 +1,7 @@
 import express from "express"
 import swaggerUi from "swagger-ui-express"
 import { createRequire } from "node:module";
+import db , {Task} from "./db.js";
 
 
 
@@ -17,12 +18,13 @@ app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 const list = [{id:1, title:"task1",done:true},{id:2, title:"task2",done:true},{id:3, title:"task3",done:false}]
 
 app.get('/task',(req,res)=>{
+    const list = db.prepare('SELECT * FROM tasks').all() as Task[]
      res.status(200).json(list)
     })
 app.get('/task/:id',(req,res)=>{
     const id = Number(req.params.id) 
     const task=
-    list.find((task)=>{return task.id == id})
+    db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as Task | undefined;
     if (task) return res.status(200).json({task})
     return res.status(404).json({error:`Task ${id} not found`})
     
